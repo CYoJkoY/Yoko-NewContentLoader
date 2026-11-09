@@ -343,7 +343,7 @@ func ncl_change_weapon_within_shop(
     var removed_weapon_tracked_value: int = 0
 
     removed_weapon_tracked_value = RunData.remove_weapon(weapon, player_index)
-    weapons_container_elements.remove_element(weapon)
+    weapons_container_elements.remove_element(weapon, 1, true)
 
     var new_weapon_data: WeaponData = ItemService.ncl_get_weapon_from_id(new_weapon_id)
     if weapon.is_cursed:
