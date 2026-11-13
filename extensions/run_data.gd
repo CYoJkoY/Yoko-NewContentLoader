@@ -29,6 +29,9 @@ func _ncl_tracked_effects_reset() -> void:
         ncl_tracked_effects[player_index] = ncl_init_tracking_effects()
 
 # ══════════════════════════════════════════ Method ══════════════════════════════════════════ #
+func ncl_can_replace_weapon(_old_weapon: WeaponData, _new_weapon: WeaponData, _player_index: int) -> bool:
+    return true
+
 func ncl_init_tracking_effects() -> Dictionary:
     return ncl_init_tracked_effects.duplicate(true)
 

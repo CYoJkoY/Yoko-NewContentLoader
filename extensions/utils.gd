@@ -295,6 +295,40 @@ func ncl_queue_free_weapon(weapon: Node2D):
     weapon.disable_target_tracking()
     weapon.visible = false
     disable_node(weapon)
+    for connection in weapon.get_incoming_connections():
+        var source = connection.source
+        if source != weapon and (!(source is Node) or !weapon.is_a_parent_of(source)):
+            return
+    weapon.queue_free()
+
+func ncl_get_latest_weapon_data(weapon: WeaponData) -> WeaponData:
+    while weapon.has_meta("ncl_replacement"):
+        weapon = weapon.get_meta("ncl_replacement")
+    return weapon
+
+func _ncl_forward_weapon_tracking(value: int, weapon: WeaponData, set_value: bool) -> void:
+    var latest: WeaponData = ncl_get_latest_weapon_data(weapon)
+    if !RunData.get_player_weapons_ref(weapon.get_meta("ncl_player_index")).has(latest):
+        return
+    if set_value:
+        latest.on_tracked_value_set(value)
+    else:
+        latest.on_tracked_value_updated(value)
+
+func _ncl_retire_replaced_weapon(instance: Weapon, old_data: WeaponData, new_data: WeaponData, player_index: int) -> void:
+    old_data.set_meta("ncl_replacement", new_data)
+    old_data.set_meta("ncl_player_index", player_index)
+    instance.set_meta("ncl_retired_weapon_data", old_data)
+    instance.disconnect("tracked_value_updated", old_data, "on_tracked_value_updated")
+    instance.disconnect("tracked_value_set", old_data, "on_tracked_value_set")
+    instance.connect("tracked_value_updated", instance, "_ncl_on_retired_tracked_value_updated")
+    instance.connect("tracked_value_set", instance, "_ncl_on_retired_tracked_value_set")
+    ncl_queue_free_weapon(instance)
+
+func ncl_get_replacement_weapon(weapon: WeaponData, target_weapon: WeaponData, player_index: int) -> WeaponData:
+    var upgrade_source: WeaponData = weapon.duplicate()
+    upgrade_source.upgrades_into = target_weapon
+    return ItemService.get_combined_weapon(upgrade_source, null, player_index)
 
 func ncl_change_weapon_within_run(
     weapon_position: int,
@@ -302,34 +336,43 @@ func ncl_change_weapon_within_run(
     player_index: int
 ) -> void:
     var player: Player = get_scene_node()._players[player_index]
+    var old_weapon: Weapon = player.current_weapons[weapon_position]
+    if old_weapon.has_meta("ncl_replacement_pending"):
+        return
+    old_weapon.set_meta("ncl_replacement_pending", true)
+    call_deferred("_ncl_replace_weapon_within_run", player, old_weapon, new_weapon_id, player_index)
+
+func _ncl_replace_weapon_within_run(player: Player, old_weapon: Weapon, new_weapon_id: int, player_index: int) -> void:
+    if !is_instance_valid(player) or !player.is_inside_tree() or player.cleaning_up:
+        return
+    if !is_instance_valid(old_weapon) or old_weapon.is_queued_for_deletion():
+        return
     var current_weapons: Array = player.current_weapons
-    var old_weapon: Weapon = current_weapons[weapon_position]
-    var removed_weapon_tracked_value: int = 0
+    var weapon_position: int = current_weapons.find(old_weapon)
+    if weapon_position == -1:
+        return
 
-    removed_weapon_tracked_value = RunData.remove_weapon_by_index(weapon_position, player_index)
-    current_weapons.erase(old_weapon)
-
-    for current_weapon in current_weapons:
-        if current_weapon.weapon_pos > old_weapon.weapon_pos:
-            current_weapon.weapon_pos -= 1
-
-    var new_weapon_data: WeaponData = ItemService.ncl_get_weapon_from_id(new_weapon_id)
-    if old_weapon.is_cursed:
-        var new_cursed_weapon_min_factor: float = old_weapon.curse_factor
-        for effect in old_weapon.effects:
-            new_cursed_weapon_min_factor = max(new_cursed_weapon_min_factor, effect.curse_factor)
-        new_weapon_data = ncl_curse_item(
-            new_weapon_data,
-            player_index,
-            false,
-            new_cursed_weapon_min_factor
-        )
+    var owned_weapons: Array = RunData.get_player_weapons_ref(player_index)
+    var target_weapon: WeaponData = ItemService.ncl_get_weapon_from_id(new_weapon_id)
+    if !RunData.ncl_can_replace_weapon(owned_weapons[weapon_position], target_weapon, player_index):
+        old_weapon.remove_meta("ncl_replacement_pending")
+        return
+    var old_weapon_data: WeaponData = owned_weapons[weapon_position]
+    var new_weapon_data: WeaponData = ncl_get_replacement_weapon(old_weapon_data, target_weapon, player_index)
+    RunData.remove_weapon_by_index(weapon_position, player_index)
+    current_weapons.remove(weapon_position)
 
     var new_weapon: WeaponData = RunData.add_weapon(new_weapon_data, player_index)
-    new_weapon.tracked_value = removed_weapon_tracked_value
-
-    ncl_queue_free_weapon(old_weapon)
-    player.call_deferred("add_weapon", new_weapon_data, current_weapons.size())
+    new_weapon.tracked_value = old_weapon_data.tracked_value
+    new_weapon.tracked_value_added_this_wave = old_weapon_data.tracked_value_added_this_wave
+    new_weapon.dmg_dealt_last_wave = old_weapon_data.dmg_dealt_last_wave
+    owned_weapons.erase(new_weapon)
+    owned_weapons.insert(weapon_position, new_weapon)
+    _ncl_retire_replaced_weapon(old_weapon, old_weapon_data, new_weapon, player_index)
+    player.add_weapon(new_weapon, weapon_position)
+    var new_instance: Weapon = current_weapons.pop_back()
+    current_weapons.insert(weapon_position, new_instance)
+    player._weapons_container.update_weapons_positions(current_weapons)
 
 func ncl_change_weapon_within_shop(
     weapon: WeaponData,
@@ -340,25 +383,18 @@ func ncl_change_weapon_within_shop(
     var weapons_container_elements: Inventory = (
         shop._get_gear_container(player_index).weapons_container._elements
     )
-    var removed_weapon_tracked_value: int = 0
-
-    removed_weapon_tracked_value = RunData.remove_weapon(weapon, player_index)
+    var weapon_position: int = RunData.get_player_weapons_ref(player_index).find(weapon)
+    assert(weapon_position != -1)
+    var target_weapon: WeaponData = ItemService.ncl_get_weapon_from_id(new_weapon_id)
+    if !RunData.ncl_can_replace_weapon(weapon, target_weapon, player_index):
+        return
+    var new_weapon_data: WeaponData = ncl_get_replacement_weapon(weapon, target_weapon, player_index)
+    RunData.remove_weapon_by_index(weapon_position, player_index)
     weapons_container_elements.remove_element(weapon, 1, true)
 
-    var new_weapon_data: WeaponData = ItemService.ncl_get_weapon_from_id(new_weapon_id)
-    if weapon.is_cursed:
-        var new_cursed_weapon_min_factor: float = weapon.curse_factor
-        for effect in weapon.effects:
-            new_cursed_weapon_min_factor = max(new_cursed_weapon_min_factor, effect.curse_factor)
-        new_weapon_data = ncl_curse_item(
-            new_weapon_data,
-            player_index,
-            false,
-            new_cursed_weapon_min_factor
-        )
-
     var new_weapon: WeaponData = RunData.add_weapon(new_weapon_data, player_index)
-    new_weapon.tracked_value = removed_weapon_tracked_value
+    new_weapon.tracked_value = weapon.tracked_value
+    new_weapon.tracked_value_added_this_wave = weapon.tracked_value_added_this_wave
     new_weapon.dmg_dealt_last_wave = weapon.dmg_dealt_last_wave
 
     shop._update_stats(player_index)

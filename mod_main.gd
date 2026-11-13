@@ -21,6 +21,7 @@ func install_script_extensions() -> void:
         "progress_data_loader_v3.gd",
         "run_data.gd",
         "utils.gd",
+        "weapon.gd",
         "main.gd",
         "weapon_service.gd", # Temporary workaround, will remove once the official fix is in place.
         "floating_text_manager.gd",
