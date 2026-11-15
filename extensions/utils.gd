@@ -117,11 +117,11 @@ func ncl_create_tracking(key: String, value: float, show_inf: bool = false) -> S
 # ══════════════════════════════════════════ Scaling Stats ══════════════════════════════════════════ #
 
 func ncl_get_scaling_stats_num(scaling_stats: Array, player_index: int) -> float:
-    var dmg: float = 0.0
+    var num: float = 0.0
     for stat in scaling_stats:
-        dmg += stat[1] * Utils.get_stat(stat[0], player_index)
+        num += stat[1] * Utils.get_stat(stat[0], player_index)
 
-    return dmg
+    return num
 
 func ncl_get_dmg_with_scaling_stats(
     base_damage: int,
@@ -186,25 +186,12 @@ func ncl_get_dmg_text_with_scaling_stats(
     var show_initial: bool = options.get("show_initial", true)
     var damage: int = ncl_get_dmg_with_scaling_stats(base_damage, p_scaling_stats, player_index)
 
-    var color: String = ncl_get_signed_col(damage, base_damage)
-    var dmg_text: String = "[color=%s]%s[/color]" % [color, str(damage)]
+    return _ncl_format_scaled_num(damage, base_damage, p_scaling_stats, nb, show_initial)
 
-    var text = dmg_text if nb == 1 else "%sx%s" % [dmg_text, str(nb)]
-
-    if damage != base_damage and show_initial:
-        var initial_dmg_text = str(base_damage) if nb == 1 else str(base_damage) + "x" + str(nb)
-        text += " [color=%s]|%s[/color]" % [Utils.GRAY_COLOR_STR, initial_dmg_text]
-
-    text += " (" + WeaponService.get_scaling_stats_icon_text(p_scaling_stats) + ")"
-
-    return text
-
-# Get int num not affected by % percent damage
 # Options:
 # - nb: int = 1
 # - player_index: int = -1
 # - show_initial: bool = true
-# - min_num = 1
 func ncl_get_int_num_text_with_scaling_stats(
     base_num: int,
     p_scaling_stats: Array,
@@ -221,26 +208,17 @@ func ncl_get_int_num_text_with_scaling_stats(
         min_num
     )
 
+    return _ncl_format_scaled_num(num, base_num, p_scaling_stats, nb, show_initial)
+
+func _ncl_format_scaled_num(num, base_num, scaling_stats: Array, nb: int, show_initial: bool) -> String:
     var color: String = ncl_get_signed_col(num, base_num)
     var num_text: String = "[color=%s]%s[/color]" % [color, str(num)]
-
-    var text = num_text if nb == 1 else "%sx%s" % [num_text, str(nb)]
-
+    var text: String = num_text if nb == 1 else "%sx%s" % [num_text, str(nb)]
     if num != base_num and show_initial:
-        var initial_num_text = str(base_num) if nb == 1 else str(base_num) + "x" + str(nb)
-        text += " [color=%s]|%s[/color]" % [Utils.GRAY_COLOR_STR, initial_num_text]
+        var initial_text: String = str(base_num) if nb == 1 else str(base_num) + "x" + str(nb)
+        text += " [color=%s]|%s[/color]" % [Utils.GRAY_COLOR_STR, initial_text]
+    return text + " (" + WeaponService.get_scaling_stats_icon_text(scaling_stats) + ")"
 
-    text += " (" + WeaponService.get_scaling_stats_icon_text(p_scaling_stats) + ")"
-
-    return text
-
-# Get float num not affected by % percent damage
-# Options:
-# - nb: int = 1
-# - player_index: int = -1
-# - show_initial: bool = true
-# - min_num = 1.0
-# - step = 0.1
 func ncl_get_float_num_text_with_scaling_stats(
     base_num: float,
     p_scaling_stats: Array,
