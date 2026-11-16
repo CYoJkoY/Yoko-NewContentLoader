@@ -309,7 +309,7 @@ export(Dictionary) var tracked_effects = {}
 
 用于 NCL 自己的 Effect tracking。
 
-在资源中声明所需键及初始值后，再调用跟踪 API。新局按这些定义初始化；保存时写入 `ncl_tracked_effects`，续玩时直接恢复存档中的跟踪数据。
+在资源中声明所需键及初始值后，再调用跟踪 API。新局按这些定义初始化；保存时写入 `ncl_tracked_effects`。续玩时先初始化当前定义，再用存档值覆盖对应键，保留更新后新增键的默认值；旧存档缺少该字段时使用当前默认值。已有键的值类型或数组结构变更仍需内容 Mod 自行迁移。
 
 运行时 API 位于 [`extensions/run_data.gd`](../extensions/run_data.gd)：
 
@@ -396,7 +396,7 @@ NewContentDataDLC2.tres
 | `NewContentDataDLC1.tres` | 文件存在且拥有 `abyssal_terrors` |
 | `NewContentDataDLC2.tres` | 文件存在且拥有 `primal_dread` |
 
-文件存在不代表拥有 DLC。公共资源不要引用需要条件加载的 DLC 专属 Mod 内容。修改 DLC 所有权或启用的 Mod 后重启游戏。
+文件存在不代表拥有 DLC。共享音效、贴图等本地资产不等同于 DLC 玩法依赖；依赖 DLC 物品 ID 或运行机制的内容应放入对应 DLC 层。修改 DLC 所有权或启用的 Mod 后重启游戏。公共入口缺失、加载失败或资源未继承 `NewContent.gd` 会记录错误并停止该 Mod 的自动内容注册；可选 DLC 文件不存在则正常跳过。
 
 ### 合并规则
 
@@ -548,6 +548,8 @@ RunData.ncl_remove_weapon_by_id(weapon, player_index)
 按 ID 移除只选择持有列表中第一个 `my_id_hash` 匹配的武器，再调用原版 `remove_weapon_by_index()`。返回实际被移除武器的 tracked_value；移除后的效果与缓存更新使用该实际实例。没有匹配项时返回 0，不触发移除回调。
 
 ## 14. Utils Runtime API
+
+`ncl_curse_item` 和 `ncl_curse_enemy` 仅在拥有 DLC1 且本局启用其内容包时执行。禁用时前者返回原物品，后者不施加诅咒。
 
 当前主要 `ncl_*` 工具函数包括：
 

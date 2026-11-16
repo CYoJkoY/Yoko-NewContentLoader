@@ -118,9 +118,12 @@ func ncl_run_end_wave_hooks(hook_name: String, args: Array = []):
         return
 
     for hook in ncl_end_wave_hooks[hook_name].duplicate():
-        var owner: Object = hook["owner"]
+        var owner = hook["owner"]
         var method_name: String = hook["method_name"]
-        if owner == null or !owner.has_method(method_name):
+        if !is_instance_valid(owner):
+            ncl_end_wave_hooks[hook_name].erase(hook)
+            continue
+        if !owner.has_method(method_name):
             continue
 
         var result = owner.callv(method_name, args)

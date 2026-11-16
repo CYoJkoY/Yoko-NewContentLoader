@@ -70,7 +70,7 @@ func ncl_curse_item(
     turn_randomization_off: bool = false,
     min_modifier: float = 0.0
 ) -> ItemParentData:
-    if !ProgressData.is_dlc_available("abyssal_terrors"):
+    if !ProgressData.is_dlc_available("abyssal_terrors") or !ProgressData.has_item_set("abyssal_terrors"):
         return item_data
     var dlc_1: DLCData = ItemService.get_dlc_data_by_id("abyssal_terrors")
     if dlc_1 == null:
@@ -78,6 +78,8 @@ func ncl_curse_item(
     return dlc_1.curse_item(item_data, player_index, turn_randomization_off, min_modifier)
 
 func ncl_curse_enemy(enemy: Enemy) -> void:
+    if !ProgressData.is_dlc_available("abyssal_terrors") or !ProgressData.has_item_set("abyssal_terrors"):
+        return
     var curse: float = Utils.sum_all_player_stats(Keys.stat_curse_hash)
     var main: Main = get_scene_node()
     var effect_behaviors: Array = main._effect_behaviors.get_children()

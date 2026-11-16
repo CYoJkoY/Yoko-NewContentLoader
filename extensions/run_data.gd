@@ -21,7 +21,9 @@ func get_state() -> Dictionary:
 func resume_from_state(state: Dictionary) -> void:
     .resume_from_state(state)
     _ncl_tracked_effects_reset()
-    ncl_tracked_effects = Utils.convert_to_hash_array(state.ncl_tracked_effects.duplicate(true))
+    var saved_tracking: Array = Utils.convert_to_hash_array(state.get("ncl_tracked_effects", []).duplicate(true))
+    for player_index in saved_tracking.size():
+        ncl_tracked_effects[player_index].merge(saved_tracking[player_index], true)
 
 # ══════════════════════════════════════════ Custom ══════════════════════════════════════════ #
 func _ncl_tracked_effects_reset() -> void:

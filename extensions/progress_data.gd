@@ -84,6 +84,7 @@ func ncl_get_content(mod_id: String) -> Resource:
     return ncl_contents.get(mod_id)
 
 func ncl_check_for_available_mods() -> void:
+    var content_script: Script = load("res://mods-unpacked/Yoko-NewContentLoader/NewContent.gd")
     for mod_data in ModLoaderStore.mod_load_order:
         if !mod_data.is_active or !mod_data.is_loadable:
             continue
@@ -97,14 +98,25 @@ func ncl_check_for_available_mods() -> void:
         var required_dlcs: Array = []
         for config in CONTENT_CONFIGS:
             var dlc_id: String = config[1]
-            if dlc_id != "" and !is_dlc_available(dlc_id):
-                continue
             var content_path: String = mod_data.dir_path.plus_file(config[0])
             if !ResourceLoader.exists(content_path):
+                if dlc_id == "":
+                    ModLoaderLog.error("Missing required content resource: " + content_path, mod_id)
+                    break
+                continue
+            if dlc_id != "" and !is_dlc_available(dlc_id):
+                ModLoaderLog.info("Skipping %s: DLC %s is not owned." % [config[0], dlc_id], mod_id)
                 continue
             var content: Resource = load(content_path)
             if content == null:
                 ModLoaderLog.error("Cannot load required content resource: " + content_path, mod_id)
+                merged_content = null
+                break
+            var resource_script: Script = content.get_script()
+            while resource_script != null and resource_script != content_script:
+                resource_script = resource_script.get_base_script()
+            if resource_script == null:
+                ModLoaderLog.error("Content resource must extend NewContent.gd: " + content_path, mod_id)
                 merged_content = null
                 break
             merged_content = ncl_merge_contents(merged_content, content, mod_id)

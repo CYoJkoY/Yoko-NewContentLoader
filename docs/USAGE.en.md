@@ -307,7 +307,7 @@ export(Dictionary) var tracked_effects = {}
 
 Use this for NCL-specific Effect tracking.
 
-Declare the required keys and initial values in the resource before calling the tracking API. New runs initialize from these definitions; saves store `ncl_tracked_effects`, and resuming restores the saved tracking data directly.
+Declare the required keys and initial values in the resource before calling the tracking API. New runs initialize from these definitions; saves store `ncl_tracked_effects`. Resuming initializes the current defaults, then overlays saved keys so newly added keys retain their defaults. Older saves without this field use the current defaults. Content mods must still migrate changes to an existing key's value type or array structure.
 
 Runtime helpers live in [`extensions/run_data.gd`](../extensions/run_data.gd):
 
@@ -394,7 +394,7 @@ NewContentDataDLC2.tres
 | `NewContentDataDLC1.tres` | File exists and `abyssal_terrors` is owned |
 | `NewContentDataDLC2.tres` | File exists and `primal_dread` is owned |
 
-File existence does not grant ownership. Keep conditionally loaded DLC-specific mod content out of the common resource graph. Restart after changing DLC ownership or enabled mods.
+File existence does not grant ownership. Shared local audio and textures are not DLC gameplay dependencies; content requiring DLC item IDs or runtime mechanics belongs in the matching DLC layer. Restart after changing DLC ownership or enabled mods. A missing common entry, load failure, or resource not extending `NewContent.gd` logs an error and stops automatic content registration for that mod. Missing optional DLC files are skipped normally.
 
 ### Merge semantics
 
@@ -551,6 +551,8 @@ RunData.ncl_remove_weapon_by_id(weapon, player_index)
 Removal selects the first owned weapon with the matching `my_id_hash`, then delegates to native `remove_weapon_by_index()`. It returns that instance's tracked value and uses the actual removed instance for effect and cache updates. A missing match returns 0 without invoking removal callbacks.
 
 ## 14. `Utils.ncl_*` runtime API
+
+`ncl_curse_item` and `ncl_curse_enemy` run only when DLC1 is owned and its content pack is enabled for the run. Otherwise the former returns the original item and the latter applies no curse.
 
 The main utility extension is [`extensions/utils.gd`](../extensions/utils.gd). Current public helpers include:
 
