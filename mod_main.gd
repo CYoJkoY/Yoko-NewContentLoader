@@ -4,9 +4,13 @@ const MYMODNAME_MOD_DIR := "Yoko-NewContentLoader/"
 
 var dir: String = ""
 var ext_dir: String = ""
+var _editor_main_script: Script
 
 # ══════════════════════════════════════════ Extension ══════════════════════════════════════════ #
 func _init():
+    if OS.has_feature("editor"):
+        # Retain Main so extension loading can reuse its parsed dependencies.
+        _editor_main_script = load("res://main.gd")
     dir = ModLoaderMod.get_unpacked_dir() + MYMODNAME_MOD_DIR
     ext_dir = dir + "extensions/"
 
