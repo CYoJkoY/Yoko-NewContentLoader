@@ -1,6 +1,6 @@
 extends "res://singletons/item_service.gd"
 
-# ══════════════════════════════════════════ Extension ══════════════════════════════════════════ #
+# ══════════════════════════════════════════ Extensions ══════════════════════════════════════════ #
 func get_stat(stat_hash: int) -> StatData:
     var stat: StatData =.get_stat(stat_hash)
     if stat != null:
@@ -19,7 +19,53 @@ func get_consumable_to_drop(unit: Unit, item_chance: float) -> ConsumableData:
 
     return consumable
 
-# ══════════════════════════════════════════ Method ══════════════════════════════════════════ #
+func init_unlocked_pool() -> void:
+    .init_unlocked_pool()
+    newcl_init_unlocked_pool()
+
+func get_disabled_required_update(character: CharacterData) -> UpdateData:
+    var disabled_update: UpdateData =.get_disabled_required_update(character)
+    if disabled_update != null:
+        return disabled_update
+    return newcl_get_disabled_required_update(character)
+
+func get_ordered_starting_weapons(starting_weapons: Array) -> Array:
+    return ncl_filter_active_content_resources(.get_ordered_starting_weapons(starting_weapons))
+
+func get_ordered_starting_items(starting_items: Array) -> Array:
+    return ncl_filter_active_content_resources(.get_ordered_starting_items(starting_items))
+
+func invalidate_items_cache() -> void:
+    .invalidate_items_cache()
+    _item_id_lookup = {}
+
+func invalidate_weapons_cache() -> void:
+    .invalidate_weapons_cache()
+    _weapon_id_lookup = {}
+    _base_weapon_lookup = {}
+
+# ══════════════════════════════════════════ Custom ══════════════════════════════════════════ #
+func newcl_init_unlocked_pool() -> void:
+    for tier_data in _tiers_data:
+        for pool in [TierData.ALL_ITEMS, TierData.ITEMS, TierData.WEAPONS, TierData.CONSUMABLES, TierData.UPGRADES]:
+            tier_data[pool] = ncl_filter_active_content_resources(tier_data[pool])
+
+func newcl_get_disabled_required_update(character: CharacterData) -> UpdateData:
+    var disabled_id: String = ProgressData.ncl_get_disabled_item_set(character)
+    if disabled_id != "":
+        for update_data in update_data_list:
+            if update_data != null and update_data.id == disabled_id:
+                return update_data
+    return null
+
+# ══════════════════════════════════════════ Methods ══════════════════════════════════════════ #
+func ncl_filter_active_content_resources(resources: Array) -> Array:
+    var active_resources: Array = []
+    for resource in resources:
+        if ProgressData.ncl_get_disabled_item_set(resource) == "":
+            active_resources.append(resource)
+    return active_resources
+
 func ncl_is_weapon_id(weapon_my_id: int) -> bool:
     return get_base_weapon(weapon_my_id) != null
 
@@ -29,13 +75,4 @@ func ncl_get_weapon_from_id(weapon_my_id: int) -> WeaponData:
     return weapon
 
 func ncl_rebuild_weapon_my_id_lookup() -> void:
-    _base_weapon_lookup = {}
-
-func invalidate_items_cache() -> void:
-    .invalidate_items_cache()
-    _item_id_lookup = {}
-
-func invalidate_weapons_cache() -> void:
-    .invalidate_weapons_cache()
-    _weapon_id_lookup = {}
     _base_weapon_lookup = {}

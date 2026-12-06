@@ -48,8 +48,9 @@ var ncl_content_registration_ready: bool = false
 var ncl_contents: Dictionary = {}
 var ncl_registered_contents: Array = []
 var ncl_content_dlc_ids: Dictionary = {}
+var ncl_resource_item_sets: Dictionary = {}
 
-# ══════════════════════════════════════════ Extension ══════════════════════════════════════════ #
+# ══════════════════════════════════════════ Extensions ══════════════════════════════════════════ #
 func _ready() -> void:
     ncl_content_registration_ready = true
 
@@ -64,22 +65,34 @@ func check_dlc_valid_for_saved_run_state() -> bool:
         return false
     return ncl_check_content_valid_for_run_state(saved_run_state)
 
-func ncl_check_content_valid_for_run_state(state: Dictionary) -> bool:
-    if !state.get("has_run_state", false):
-        return true
-    var registered_ids: Array = []
-    for content in ncl_registered_contents:
-        registered_ids.append(content.my_id)
-    var requirements: Dictionary = state.get("ncl_content_dlc_ids", {})
-    for mod_id in requirements:
-        if !registered_ids.has(mod_id):
-            return false
-        for dlc_id in requirements[mod_id]:
-            if !is_dlc_available(dlc_id):
-                return false
-    return true
+func get_character_difficulty_info(
+    character_id: int,
+    zone_id: int,
+    is_random_zone: bool = false
+) -> ZoneDifficultyInfo:
+    if !is_random_zone:
+        return.get_character_difficulty_info(character_id, zone_id, false)
 
-# ══════════════════════════════════════════ Custom ══════════════════════════════════════════ #
+    var lowest: ZoneDifficultyInfo = null
+    for zone in ncl_get_available_zones():
+        var info: ZoneDifficultyInfo =.get_character_difficulty_info(
+            character_id,
+            zone.my_id,
+            false
+        )
+
+        if (
+            lowest == null
+            or (
+                info.max_difficulty_beaten.difficulty_value
+                < lowest.max_difficulty_beaten.difficulty_value
+            )
+        ):
+            lowest = info
+
+    return lowest
+
+# ══════════════════════════════════════════ Methods ══════════════════════════════════════════ #
 func ncl_get_content(mod_id: String) -> Resource:
     return ncl_contents.get(mod_id)
 
@@ -96,6 +109,7 @@ func ncl_check_for_available_mods() -> void:
 
         var merged_content: Resource = null
         var required_dlcs: Array = []
+        var resource_item_sets: Dictionary = {}
         for config in CONTENT_CONFIGS:
             var dlc_id: String = config[1]
             var content_path: String = mod_data.dir_path.plus_file(config[0])
@@ -116,21 +130,54 @@ func ncl_check_for_available_mods() -> void:
             while resource_script != null and resource_script != content_script:
                 resource_script = resource_script.get_base_script()
             if resource_script == null:
-                ModLoaderLog.error("Content resource must extend NewContent.gd: " + content_path, mod_id)
+                ModLoaderLog.error(
+                    "Content resource must extend NewContent.gd: " + content_path,
+                    mod_id
+                )
                 merged_content = null
                 break
             merged_content = ncl_merge_contents(merged_content, content, mod_id)
             if dlc_id != "":
                 required_dlcs.append(dlc_id)
+                for property_name in ["items", "weapons", "characters", "consumables", "upgrades"]:
+                    for resource in content.get(property_name):
+                        if !resource_item_sets.has(resource.my_id):
+                            resource_item_sets[resource.my_id] = [mod_id]
+                        if !resource_item_sets[resource.my_id].has(dlc_id):
+                            resource_item_sets[resource.my_id].append(dlc_id)
 
         if merged_content == null:
             continue
         ncl_contents[mod_id] = merged_content
         ncl_content_dlc_ids[mod_id] = required_dlcs
+        ncl_resource_item_sets.merge(resource_item_sets, true)
         merged_content.add_resources()
         ncl_log_content_report(merged_content, mod_id)
 
-# ══════════════════════════════════════════ Method ══════════════════════════════════════════ #
+func ncl_get_required_item_sets(resource: ItemParentData) -> Array:
+    return ncl_resource_item_sets.get(resource.my_id, [])
+
+func ncl_get_disabled_item_set(resource: ItemParentData) -> String:
+    for item_set_id in ncl_get_required_item_sets(resource):
+        if !has_item_set(item_set_id):
+            return item_set_id
+    return ""
+
+func ncl_check_content_valid_for_run_state(state: Dictionary) -> bool:
+    if !state.get("has_run_state", false):
+        return true
+    var registered_ids: Array = []
+    for content in ncl_registered_contents:
+        registered_ids.append(content.my_id)
+    var requirements: Dictionary = state.get("ncl_content_dlc_ids", {})
+    for mod_id in requirements:
+        if !registered_ids.has(mod_id):
+            return false
+        for dlc_id in requirements[mod_id]:
+            if !is_dlc_available(dlc_id):
+                return false
+    return true
+
 func ncl_merge_contents(content_1: Resource, content_2: Resource, new_id: String) -> Resource:
     if content_1 == null or content_2 == null:
         var source: Resource = content_1 if content_1 != null else content_2
@@ -284,30 +331,6 @@ func ncl_get_available_zones() -> Array:
         if zone.dlc_id == "" or is_dlc_available(zone.dlc_id):
             result.append(zone)
     return result
-
-func get_character_difficulty_info(
-    character_id: int,
-    zone_id: int,
-    is_random_zone: bool = false
-) -> ZoneDifficultyInfo:
-    if !is_random_zone:
-        return.get_character_difficulty_info(character_id, zone_id, false)
-    var lowest: ZoneDifficultyInfo = null
-    for zone in ncl_get_available_zones():
-        var info: ZoneDifficultyInfo =.get_character_difficulty_info(
-            character_id,
-            zone.my_id,
-            false
-        )
-        if (
-            lowest == null
-            or (
-                info.max_difficulty_beaten.difficulty_value
-                < lowest.max_difficulty_beaten.difficulty_value
-            )
-        ):
-            lowest = info
-    return lowest
 
 func ncl_get_registered_contents() -> Array:
     return ncl_registered_contents

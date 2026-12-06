@@ -398,6 +398,12 @@ NewContentDataDLC2.tres
 
 文件存在不代表拥有 DLC。共享音效、贴图等本地资产不等同于 DLC 玩法依赖；依赖 DLC 物品 ID 或运行机制的内容应放入对应 DLC 层。修改 DLC 所有权或启用的 Mod 后重启游戏。公共入口缺失、加载失败或资源未继承 `NewContent.gd` 会记录错误并停止该 Mod 的自动内容注册；可选 DLC 文件不存在则正常跳过。
 
+### 同时启用 Mod 与 DLC 内容集
+
+例如，将自定义物品、武器或角色放入 `NewContentDataDLC1.tres`，其数据中已有的 `required_item_set` / Inspector 中的 Item Set 仍填写本 Mod 的完整 ID，例如 `MyNamespace-MyMod`，不要改成 `abyssal_terrors`。NCL 根据资源所在的 DLC 层另外记录依赖：只有本 Mod 内容集和 `abyssal_terrors` 内容集同时启用时，这些资源才可进入商店、掉落、升级和初始物品/武器选择池；角色选择会提示缺少的内容集，并从随机角色候选中排除不可用角色。
+
+关闭任一内容集后，游戏原有的刷新流程立即应用该条件；重新开启后资源恢复可用。已选角色所需的 Mod 和 DLC 内容集在武器选择阶段均会锁定。DLC2 的 `NewContentDataDLC2.tres` 与 `primal_dread` 使用相同规则。注册资源仍供图鉴、解锁记录和存档反序列化查询，内容集开关不卸载 Mod 脚本或地图。
+
 ### 合并规则
 
 各注册资源使用相同的内容脚本，按公共、DLC1、DLC2 顺序合并：

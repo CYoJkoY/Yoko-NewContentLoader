@@ -396,6 +396,12 @@ NewContentDataDLC2.tres
 
 File existence does not grant ownership. Shared local audio and textures are not DLC gameplay dependencies; content requiring DLC item IDs or runtime mechanics belongs in the matching DLC layer. Restart after changing DLC ownership or enabled mods. A missing common entry, load failure, or resource not extending `NewContent.gd` logs an error and stops automatic content registration for that mod. Missing optional DLC files are skipped normally.
 
+### Requiring both the mod and DLC content packs
+
+For example, put custom items, weapons, or characters in `NewContentDataDLC1.tres`. Where their data exposes `required_item_set` / Item Set in the Inspector, keep the owning mod's full ID, such as `MyNamespace-MyMod`, rather than `abyssal_terrors`. NCL records the DLC layer separately: both the mod pack and the `abyssal_terrors` pack must be enabled for these resources to enter shop, drop, upgrade, and starting item/weapon pools. Character selection reports the missing pack and excludes unavailable characters from random selection.
+
+The game's normal refresh applies this condition immediately when either pack is disabled and restores availability when both are enabled again. During weapon selection, both packs required by a selected character are locked. `NewContentDataDLC2.tres` and `primal_dread` follow the same rule. Registered resources remain available for codex, unlock records, and save deserialization; pack switches do not unload mod scripts or zones.
+
 ### Merge semantics
 
 Use the same content script in all registries. NCL merges common content, DLC1, then DLC2:
