@@ -223,6 +223,7 @@ The complete field definition is in [`NewContent.gd`](../NewContent.gd).
 | `stats` | `Array, Resource` | Custom stat Resources |
 | `items` | `Array, Resource` | Item content |
 | `weapons` | `Array, Resource` | Weapon content |
+| `extra_starting_weapons` | `Dictionary` with `Array` values | Character `my_id` → additional starting weapon `my_id` array |
 | `effects` | `Array, Resource` | Effect content |
 | `consumables` | `Array, Resource` | Consumables |
 | `upgrades` | `Array, Resource` | Upgrades |
@@ -258,7 +259,24 @@ Source: [`NewContent.gd`](../NewContent.gd).
 
 Characters are registered into Brotato's `ItemService.characters`. The Character Resource should still follow the game's own content model.
 
-For characters controlled by the content-set toggle, set `required_item_set` to the complete mod ID. In a `.tres` file, assign this field after `script` so Godot can apply the script property correctly. Define starting weapons through the character's `starting_weapons` or the mod's own starting-weapon mapping.
+For characters controlled by the content-set toggle, set `required_item_set` to the complete mod ID. In a `.tres` file, assign this field after `script` so Godot can apply the script property correctly. Define starting weapons through the character's `starting_weapons` or `extra_starting_weapons` below.
+
+### `extra_starting_weapons`
+
+Edit this Dictionary in the Inspector for `NewContentData.tres`. Each key is a character's string `my_id`; each value is an Array of additional weapon string `my_id` values. For example, place this after the `script` assignment in the `.tres` file:
+
+```ini
+extra_starting_weapons = {
+"character_well_rounded": [ "weapon_my_sword_1", "weapon_my_gun_1" ],
+"character_mage": [ "weapon_my_staff_1" ]
+}
+```
+
+Use the specific weapon tier Resource's `my_id`, rather than its `weapon_id` or hash. Weapons must already be registered through `weapons` or another content set. The mapping can reference base-game, DLC, or other loaded mods' characters and weapons.
+
+NCL appends these choices in starting weapon selection, preserves the original list, and deduplicates by `my_id`. Missing characters are skipped. A missing weapon ID skips only that weapon; other valid weapons are still added. Additional choices follow the game's weapon unlock rules, the mapping's content-set toggle, and the weapons' own content-set/DLC toggles. Removing content also removes its mapping from selection.
+
+When common and DLC content are merged, arrays for the same character are combined and deduplicated rather than overwritten. The character Resource's `starting_weapons` array is never modified.
 
 ### `stats`
 

@@ -36,6 +36,7 @@ func newcl_install_script_extensions() -> void:
         "zone_service.gd",
         "character_selection.gd",
         "character_selection_inventory.gd",
+        "weapon_selection.gd",
         "synergy_container.gd",
 
     ]

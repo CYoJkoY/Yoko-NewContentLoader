@@ -225,6 +225,7 @@ one effect    → one .tres
 | `stats` | `Array, Resource` | 自定义 Stat |
 | `items` | `Array, Resource` | 道具 |
 | `weapons` | `Array, Resource` | 武器 |
+| `extra_starting_weapons` | `Dictionary`（值为 `Array`） | 角色 `my_id` → 额外可选初始武器的 `my_id` 数组 |
 | `effects` | `Array, Resource` | Effect |
 | `consumables` | `Array, Resource` | Consumable |
 | `upgrades` | `Array, Resource` | Upgrade |
@@ -260,7 +261,24 @@ NCL 将背景注册到 `ItemService.backgrounds`，供设置菜单选择，卸�
 
 最终会进入 Brotato 的 `ItemService.characters`。你的角色 Resource 仍然应该遵循 Brotato 原有数据模型。
 
-需要跟随内容集开关的角色，应将 `required_item_set` 设置为该 Mod 的完整 ID。在 `.tres` 中，该字段必须位于 `script` 赋值之后，否则加载时无法正确应用脚本属性。角色的初始武器通过 `starting_weapons` 或 Mod 自己的初始武器映射提供。
+需要跟随内容集开关的角色，应将 `required_item_set` 设置为该 Mod 的完整 ID。在 `.tres` 中，该字段必须位于 `script` 赋值之后，否则加载时无法正确应用脚本属性。角色的初始武器通过 `starting_weapons` 或下述 `extra_starting_weapons` 配置提供。
+
+### `extra_starting_weapons`
+
+在 `NewContentData.tres` 的 Inspector 中编辑此 Dictionary，键填写角色的字符串 `my_id`，值选择 Array 并填写额外武器的字符串 `my_id`。例如，在 `.tres` 的 `script` 赋值之后添加：
+
+```ini
+extra_starting_weapons = {
+"character_well_rounded": [ "weapon_my_sword_1", "weapon_my_gun_1" ],
+"character_mage": [ "weapon_my_staff_1" ]
+}
+```
+
+这里填写具体等级武器资源的 `my_id`，不是 `weapon_id` 或 hash；武器应已通过 `weapons` 或其他内容集注册。配置可以指向原版、DLC 或其他已加载 Mod 的角色与武器。
+
+NCL 在初始武器选择界面追加这些选项，保留角色原有列表，并按 `my_id` 去重。不存在的角色配置会被跳过；数组中的某个武器 ID 不存在时只跳过该武器，其余有效武器照常添加。额外选项遵循原有武器解锁规则，以及配置所属内容集和武器自身的内容集/DLC 开关。卸载内容后，其配置不再参与选择。
+
+普通内容与 DLC 内容合并时，同一角色的额外武器数组会合并去重，不覆盖之前的配置。角色资源本身的 `starting_weapons` 不会被改写。
 
 ### `stats`
 

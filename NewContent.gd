@@ -21,6 +21,7 @@ export(Array, Resource) var bosses = []
 export(Array, Resource) var stats = []
 export(Array, Resource) var items = []
 export(Array, Resource) var weapons = []
+export(Dictionary) var extra_starting_weapons = {}
 export(Array, Resource) var effects = []
 export(Array, Resource) var consumables = []
 export(Array, Resource) var upgrades = []

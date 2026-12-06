@@ -221,6 +221,8 @@ func ncl_auto_merge_property(value1, value2, property_name: String, new_id: Stri
         return ncl_merge_arrays(value1, value2)
 
     if typeof(value1) == TYPE_DICTIONARY and typeof(value2) == TYPE_DICTIONARY:
+        if property_name == "extra_starting_weapons":
+            return ncl_merge_extra_starting_weapons(value1, value2)
         return ncl_merge_dictionaries(value1, value2)
 
     ModLoaderLog.info("[NCL] Property '%s' is of a non-mergeable type or type mismatch. Using the value from content_2 to override." % [property_name], new_id)
@@ -236,6 +238,19 @@ func ncl_merge_dictionaries(dict1: Dictionary, dict2: Dictionary) -> Dictionary:
     var result = dict1.duplicate()
     if !dict2.empty():
         result.merge(dict2, true)
+    return result
+
+func ncl_merge_extra_starting_weapons(dict1: Dictionary, dict2: Dictionary) -> Dictionary:
+    var result: Dictionary = dict1.duplicate(true)
+    for character_id in dict2:
+        var weapon_ids = dict2[character_id]
+        if !(weapon_ids is Array):
+            continue
+        if !result.has(character_id) or !(result[character_id] is Array):
+            result[character_id] = []
+        for weapon_id in weapon_ids:
+            if !result[character_id].has(weapon_id):
+                result[character_id].append(weapon_id)
     return result
 
 func ncl_log_content_report(content: Resource, mod_data_id: String) -> void:

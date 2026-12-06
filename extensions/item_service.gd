@@ -59,6 +59,31 @@ func newcl_get_disabled_required_update(character: CharacterData) -> UpdateData:
     return null
 
 # ══════════════════════════════════════════ Methods ══════════════════════════════════════════ #
+func ncl_get_extra_starting_weapons(character: CharacterData) -> Array:
+    var extra_weapons: Array = []
+    if character == null:
+        return extra_weapons
+    var seen_ids: Dictionary = {}
+    for weapon in character.starting_weapons:
+        seen_ids[weapon.my_id] = true
+    for content in ProgressData.ncl_get_registered_contents():
+        if !ProgressData.has_item_set(content.my_id):
+            continue
+        var weapon_ids = content.extra_starting_weapons.get(character.my_id, [])
+        if !(weapon_ids is Array):
+            continue
+        for weapon_id in weapon_ids:
+            if !(weapon_id is String) or seen_ids.has(weapon_id):
+                continue
+            if weapon_id == "":
+                continue
+            var weapon: WeaponData = get_element_safe(get_weapons(), weapon_id) as WeaponData
+            if weapon == null:
+                continue
+            seen_ids[weapon_id] = true
+            extra_weapons.append(weapon)
+    return get_ordered_starting_weapons(extra_weapons)
+
 func ncl_filter_active_content_resources(resources: Array) -> Array:
     var active_resources: Array = []
     for resource in resources:
