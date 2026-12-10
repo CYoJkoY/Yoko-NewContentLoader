@@ -20,6 +20,9 @@ export(Array, Resource) var elites = []
 export(Array, Resource) var bosses = []
 export(Array, Resource) var stats = []
 export(Array, Resource) var items = []
+export(Array, Resource) var meca_items = []
+export(Array, Resource) var mutant_items = []
+export(Array, Resource) var evolution_items = []
 export(Array, Resource) var weapons = []
 export(Dictionary) var extra_starting_weapons = {}
 export(Array, Resource) var effects = []
@@ -239,6 +242,11 @@ func remove_custom_resources() -> void:
 
 func _ncl_register_item_set() -> void:
     var item_set: ItemSetData = ItemSetData.new()
+    if ProgressData.is_dlc_available("primal_dread") and !(meca_items.empty() and mutant_items.empty() and evolution_items.empty()):
+        item_set = PrimalDreadItemSetData.new()
+        item_set.meca_items = meca_items.duplicate()
+        item_set.mutant_items = mutant_items.duplicate()
+        item_set.evolution_items = evolution_items.duplicate()
     item_set.my_id = my_id
     item_set._generate_hashes()
     item_set.items = items.duplicate()
@@ -263,7 +271,7 @@ func _ncl_invalidate_content_caches() -> void:
     ItemService.invalidate_characters_cache()
 
 func _ncl_initialize_content_hashes() -> void:
-    for collection in [characters, items, weapons, consumables, upgrades, sets, elites, bosses, icons, challenges]:
+    for collection in [characters, items, meca_items, mutant_items, evolution_items, weapons, consumables, upgrades, sets, elites, bosses, icons, challenges]:
         for resource in collection:
             if resource.has_method("_generate_hashes"): resource._generate_hashes()
     for weapon in weapons:

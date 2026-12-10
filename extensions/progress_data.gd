@@ -22,6 +22,9 @@ const CONTENT_ARRAY_PROPERTIES: Array = [
     "bosses",
     "stats",
     "items",
+    "meca_items",
+    "mutant_items",
+    "evolution_items",
     "weapons",
     "effects",
     "consumables",
@@ -139,7 +142,7 @@ func ncl_check_for_available_mods() -> void:
             merged_content = ncl_merge_contents(merged_content, content, mod_id)
             if dlc_id != "":
                 required_dlcs.append(dlc_id)
-                for property_name in ["items", "weapons", "characters", "consumables", "upgrades"]:
+                for property_name in ["items", "meca_items", "mutant_items", "evolution_items", "weapons", "characters", "consumables", "upgrades"]:
                     for resource in content.get(property_name):
                         if !resource_item_sets.has(resource.my_id):
                             resource_item_sets[resource.my_id] = [mod_id]
