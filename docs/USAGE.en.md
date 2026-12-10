@@ -222,6 +222,9 @@ The complete field definition is in [`NewContent.gd`](../NewContent.gd).
 | `bosses` | `Array, Resource` | Boss content |
 | `stats` | `Array, Resource` | Custom stat Resources |
 | `items` | `Array, Resource` | Item content |
+| `meca_items` | `Array, Resource` | DLC2 mechanized-faction items |
+| `mutant_items` | `Array, Resource` | DLC2 mutant-faction items |
+| `evolution_items` | `Array, Resource` | DLC2 items shared by both evolution directions |
 | `weapons` | `Array, Resource` | Weapon content |
 | `extra_starting_weapons` | `Dictionary` with `Array` values | Character `my_id` → additional starting weapon `my_id` array |
 | `effects` | `Array, Resource` | Effect content |
@@ -446,7 +449,29 @@ Place optional DLC extensions under the mod root and inherit the matching native
 | `extensions/dlc_1_data.gd` | `res://dlcs/dlc_1/dlc_1_data.gd` |
 | `extensions/dlc_2_data.gd` | `res://dlcs/dlc_2/dlc_2_data.gd` |
 
-NCL installs these extensions only when the corresponding DLC is owned. Before content registration, it creates a runtime DLC instance using the installed extension chain and copies the exported configuration. Preserve parent behavior when overriding methods. Do not install these extensions unconditionally from the mod entry point or modify shared vanilla DLC configuration resources.
+NCL installs each extension directly only when the corresponding DLC is owned, then creates a runtime DLC instance using the installed extension chain and copies the exported configuration. Preserve parent behavior when overriding methods. Do not install these extensions unconditionally from the mod entry point or modify shared vanilla DLC configuration resources.
+
+Dependent mods implement custom mutation copying, removal, scaling, and mechanization stat pools in their own DLC extensions. For DLC2, inherit:
+
+```gdscript
+extends "res://dlcs/dlc_2/dlc_2_data.gd"
+```
+
+Override the relevant native methods and preserve parent behavior where applicable.
+
+### Adding DLC2 faction items
+
+In the Inspector for `NewContentDataDLC2.tres`, add `ItemData` resources to the appropriate exported array:
+
+| Field | Item type | Shop pool condition |
+| :--- | :--- | :--- |
+| `meca_items` | Mechanized faction | Evolution above `2` |
+| `mutant_items` | Mutant faction | Evolution below `-2`; dual evolution also accepts above `2` |
+| `evolution_items` | Shared by both directions | Absolute evolution above `2` |
+
+For example, place a mechanized-faction item in `meca_items`. Do not also place the same resource in ordinary `items`, which would add it to the ordinary pool as well. Shared items can appear in either evolution direction; registering them does not grant dual evolution. These arrays classify shop items and do not automatically mechanize or mutate the resources.
+
+NCL registers these arrays in the mod's `PrimalDreadItemSetData`, includes them in item indexes, and extends the native shop flow, which only reads the official set. The content set must be enabled, DLC2 evolution must be active, and each item must meet the native tier and unlock conditions. Items in `NewContentDataDLC2.tres` also follow that layer's DLC ownership and enablement rules. Adding these items requires no `dlc_2_data.gd` script.
 
 ### Save dependencies
 

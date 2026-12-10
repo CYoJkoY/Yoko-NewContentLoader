@@ -23,6 +23,11 @@ func init_unlocked_pool() -> void:
     .init_unlocked_pool()
     newcl_init_unlocked_pool()
 
+func update_pools(pool: Array, backup_pool: Array, player_index: int, item_tier: int, type: int) -> void:
+    .update_pools(pool, backup_pool, player_index, item_tier, type)
+    if type == TierData.ITEMS and ProgressData.is_evolution_active():
+        newcl_update_pools(pool, backup_pool, player_index, item_tier)
+
 func get_disabled_required_update(character: CharacterData) -> UpdateData:
     var disabled_update: UpdateData =.get_disabled_required_update(character)
     if disabled_update != null:
@@ -44,11 +49,41 @@ func invalidate_weapons_cache() -> void:
     _weapon_id_lookup = {}
     _base_weapon_lookup = {}
 
+func get_update_data_from_item(item_data: ItemParentData) -> UpdateData:
+    var update: UpdateData =.get_update_data_from_item(item_data)
+    return update if update != null else ncl_get_evolution_item_update(item_data, false)
+
+func get_update_data_by_item_id(item_data: ItemParentData) -> UpdateData:
+    var update: UpdateData =.get_update_data_by_item_id(item_data)
+    return update if update != null else ncl_get_evolution_item_update(item_data, true)
+
 # ══════════════════════════════════════════ Custom ══════════════════════════════════════════ #
 func newcl_init_unlocked_pool() -> void:
     for tier_data in _tiers_data:
         for pool in [TierData.ALL_ITEMS, TierData.ITEMS, TierData.WEAPONS, TierData.CONSUMABLES, TierData.UPGRADES]:
             tier_data[pool] = ncl_filter_active_content_resources(tier_data[pool])
+
+func newcl_update_pools(pool: Array, backup_pool: Array, player_index: int, item_tier: int) -> void:
+    var evolution: float = RunData.get_player_effect(Keys.stat_evolution_hash, player_index)
+    if abs(evolution) <= EVOLUTION_CAMP_LOCK_THRESHOLD:
+        return
+    var dual: bool = RunData.is_dual_evolution(player_index)
+    for content in ProgressData.ncl_get_registered_contents():
+        if !ProgressData.has_item_set(content.my_id):
+            continue
+        var item_set = get_item_set_from_id(content.my_id)
+        if !(item_set is PrimalDreadItemSetData):
+            continue
+        var items: Array = []
+        if evolution > EVOLUTION_CAMP_LOCK_THRESHOLD:
+            items.append_array(item_set.meca_items)
+        if evolution < -EVOLUTION_CAMP_LOCK_THRESHOLD or (dual and evolution > EVOLUTION_CAMP_LOCK_THRESHOLD):
+            items.append_array(item_set.mutant_items)
+        items.append_array(item_set.evolution_items)
+        for item in items:
+            if item.tier == item_tier and ProgressData.items_unlocked.has(item.my_id_hash):
+                pool.append(item.duplicate())
+                backup_pool.append(item.duplicate())
 
 func newcl_get_disabled_required_update(character: CharacterData) -> UpdateData:
     var disabled_id: String = ProgressData.ncl_get_disabled_item_set(character)
@@ -59,6 +94,20 @@ func newcl_get_disabled_required_update(character: CharacterData) -> UpdateData:
     return null
 
 # ══════════════════════════════════════════ Methods ══════════════════════════════════════════ #
+func ncl_get_evolution_item_update(item_data: ItemParentData, by_id: bool) -> UpdateData:
+    if !(item_data is ItemData):
+        return null
+    for update in update_data_list:
+        if update == null:
+            continue
+        var item_set = update.item_set
+        if !(item_set is PrimalDreadItemSetData):
+            continue
+        for item in item_set.meca_items + item_set.mutant_items + item_set.evolution_items:
+            if (!by_id and item == item_data) or (by_id and item.my_id_hash == item_data.my_id_hash):
+                return update
+    return null
+
 func ncl_get_extra_starting_weapons(character: CharacterData) -> Array:
     var extra_weapons: Array = []
     if character == null:

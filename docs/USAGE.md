@@ -224,6 +224,9 @@ one effect    → one .tres
 | `bosses` | `Array, Resource` | Boss |
 | `stats` | `Array, Resource` | 自定义 Stat |
 | `items` | `Array, Resource` | 道具 |
+| `meca_items` | `Array, Resource` | DLC2 机械化阵营道具 |
+| `mutant_items` | `Array, Resource` | DLC2 异变阵营道具 |
+| `evolution_items` | `Array, Resource` | DLC2 双向物品（两种进化方向共用） |
 | `weapons` | `Array, Resource` | 武器 |
 | `extra_starting_weapons` | `Dictionary`（值为 `Array`） | 角色 `my_id` → 额外可选初始武器的 `my_id` 数组 |
 | `effects` | `Array, Resource` | Effect |
@@ -660,15 +663,29 @@ DLC 行为扩展放在 Mod 根目录下的以下路径，并继承对应的原�
 | `extensions/dlc_1_data.gd` | `res://dlcs/dlc_1/dlc_1_data.gd` |
 | `extensions/dlc_2_data.gd` | `res://dlcs/dlc_2/dlc_2_data.gd` |
 
-例如：
+异变效果的复制、移除、缩放，以及机械化属性池等自定义逻辑，由依赖 NCL 的 Mod 在自己的 DLC 扩展中实现。例如，自定义 DLC2 行为的脚本使用：
 
 ```gdscript
-extends "res://dlcs/dlc_1/dlc_1_data.gd"
+extends "res://dlcs/dlc_2/dlc_2_data.gd"
 ```
 
 然后通过覆盖方法叠加自己的逻辑，同时尽量保留父实现。
 
-NCL 仅在确认拥有对应 DLC 后安装这些扩展；在内容注册前，使用已安装扩展链创建运行时 DLC 实例并复制导出配置。不要从 Mod 启动入口再次无条件安装这些扩展，也不要直接修改共享的原版 DLC 配置资源。
+NCL 仅在确认拥有对应 DLC 后直接安装对应扩展，再使用已安装扩展链创建运行时 DLC 实例并复制导出配置。不要从 Mod 启动入口再次无条件安装这些扩展，也不要直接修改共享的原版 DLC 配置资源。
+
+### 添加 DLC2 机械、异变与双向物品
+
+在 `NewContentDataDLC2.tres` 的 Inspector 中，将 `ItemData` 资源加入对应的 export 数组：
+
+| 字段 | 物品类型 | 商店入池条件 |
+| :--- | :--- | :--- |
+| `meca_items` | 机械物品 | 进化值大于 `2` |
+| `mutant_items` | 异变物品 | 进化值小于 `-2`；双向进化时也接受大于 `2` |
+| `evolution_items` | 双向物品 | 进化值绝对值大于 `2` |
+
+例如，将一件机械物品放入 `meca_items` 即可；同一资源不要再放入普通 `items`，否则也会作为普通道具入池。这里的双向物品指两种进化方向均可出现的物品，不会赋予角色双向进化能力。这些数组用于划分商店物品池，不会自动对资源执行机械化或异变。
+
+NCL 将它们注册到该 Mod 的 `PrimalDreadItemSetData`，纳入道具索引，并补充原版只读取官方集合的商店入池流程。物品还须满足内容集启用、DLC2 进化开启、阶级和解锁条件；使用 `NewContentDataDLC2.tres` 时，沿用该内容层的 DLC 拥有和启用规则。只添加这三类物品时，无需编写 `dlc_2_data.gd`。
 
 ## 19. NCL 自身的启动过程
 
